@@ -1,0 +1,12 @@
+node_modules
+dist
+.DS_Store
+*.local
+coverage
+.pnpm-store
+.data
+.cache
+.tools
+.ego-profile
+.ego-data
+.ego-state
