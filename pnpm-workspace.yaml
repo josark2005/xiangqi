@@ -1,3 +1,5 @@
+# Dependencies whose install scripts are trusted to run.
+# esbuild and workerd ship native binaries built by their postinstall scripts.
 allowBuilds:
-  esbuild: set this to true or false
-  workerd: set this to true or false
+  esbuild: true
+  workerd: true
