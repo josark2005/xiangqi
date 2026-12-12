@@ -9,7 +9,14 @@ function audioContext(): AudioContext | null {
   return context;
 }
 
-function tone(ctx: AudioContext, freq: number, duration: number, type: OscillatorType, gainValue: number, delay = 0): void {
+function tone(
+  ctx: AudioContext,
+  freq: number,
+  duration: number,
+  type: OscillatorType,
+  gainValue: number,
+  delay = 0,
+): void {
   const oscillator = ctx.createOscillator();
   const gain = ctx.createGain();
   oscillator.type = type;

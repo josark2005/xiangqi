@@ -1,17 +1,5 @@
-export type ClassValue = string | number | null | false | undefined | ClassValue[];
-
-function flatten(value: ClassValue, out: string[]): void {
-  if (!value && value !== 0) return;
-  if (Array.isArray(value)) {
-    for (const v of value) flatten(v, out);
-  } else {
-    out.push(String(value));
-  }
-}
-
-/** Minimal class-name joiner (shadcn-compatible `cn`). */
-export function cn(...values: ClassValue[]): string {
-  const out: string[] = [];
-  for (const v of values) flatten(v, out);
-  return out.join(" ");
-}
+// Re-export the shared implementation from the `cn` package (clsx + tailwind-merge)
+// instead of keeping a second, naive joiner. shadcn-vue components already import
+// `cn` from "cn", and components.json points generated code at @/lib/utils, so both
+// paths now resolve to exactly the same behavior.
+export { cn, type ClassValue } from "cn";

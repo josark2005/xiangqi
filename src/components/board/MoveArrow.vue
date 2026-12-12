@@ -35,28 +35,57 @@ const geometry = computed(() => {
 </script>
 
 <template>
-  <svg viewBox="50 50 800 900" class="pointer-events-none h-full w-full overflow-visible" aria-hidden="true" :data-arrow="tone ?? 'hint'">
+  <svg
+    viewBox="50 50 800 900"
+    class="pointer-events-none h-full w-full overflow-visible"
+    aria-hidden="true"
+    :data-arrow="tone ?? 'hint'"
+  >
     <defs>
-      <marker :id="markerId" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto-start-reverse">
+      <marker
+        :id="markerId"
+        viewBox="0 0 10 10"
+        refX="7.5"
+        refY="5"
+        markerWidth="3.4"
+        markerHeight="3.4"
+        orient="auto-start-reverse"
+      >
         <path d="M 0 0 L 10 5 L 0 10 z" :fill="color" />
       </marker>
     </defs>
     <!-- source marker -->
     <circle
-      :cx="geometry.from.x" :cy="geometry.from.y" r="43"
-      fill="none" :stroke="color" stroke-width="5" stroke-dasharray="10 7" opacity="0.9"
+      :cx="geometry.from.x"
+      :cy="geometry.from.y"
+      r="43"
+      fill="none"
+      :stroke="color"
+      stroke-width="5"
+      stroke-dasharray="10 7"
+      opacity="0.9"
     />
     <!-- destination marker -->
     <circle
-      :cx="geometry.to.x" :cy="geometry.to.y" r="43"
-      class="target-ring" fill="none" :stroke="color" stroke-width="5"
+      :cx="geometry.to.x"
+      :cy="geometry.to.y"
+      r="43"
+      class="target-ring"
+      fill="none"
+      :stroke="color"
+      stroke-width="5"
     />
     <line
       v-if="!geometry.tooShort"
-      :x1="geometry.start.x" :y1="geometry.start.y"
-      :x2="geometry.end.x" :y2="geometry.end.y"
-      :stroke="color" stroke-width="11" stroke-linecap="round"
-      opacity="0.85" :marker-end="`url(#${markerId})`"
+      :x1="geometry.start.x"
+      :y1="geometry.start.y"
+      :x2="geometry.end.x"
+      :y2="geometry.end.y"
+      :stroke="color"
+      stroke-width="11"
+      stroke-linecap="round"
+      opacity="0.85"
+      :marker-end="`url(#${markerId})`"
     />
   </svg>
 </template>
@@ -66,7 +95,17 @@ const geometry = computed(() => {
   animation: ring-pulse 1.4s ease-in-out infinite;
 }
 @keyframes ring-pulse {
-  0%, 100% { opacity: 0.95; }
-  50% { opacity: 0.4; }
+  0%,
+  100% {
+    opacity: 0.95;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .target-ring {
+    animation: none;
+  }
 }
 </style>

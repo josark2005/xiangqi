@@ -2,13 +2,17 @@ import { watch } from "vue";
 import { ANALYSIS_DEPTH_LABEL, ANALYSIS_CONFIG } from "@/core/difficulty";
 import { explainHint } from "@/core/explain";
 import { toChineseNotation } from "@/core/notation";
+import type { SearchConfig } from "@/core/search";
 import { RED, type Color } from "@/core/types";
-import { setEngineClient, useGameStore, type CoachNote } from "@/stores/game";
+import { getEngineClient, setEngineClient, useGameStore, type CoachNote } from "@/stores/game";
 import { EngineClient } from "@/workers/engineClient";
 
 let shared: EngineClient | null = null;
 
 export function engineClient(): EngineClient {
+  // Respect a client injected via setEngineClient() (tests, or the app wiring one up).
+  const injected = getEngineClient();
+  if (injected) return injected;
   if (!shared) {
     shared = new EngineClient();
     setEngineClient(shared);
@@ -28,86 +32,107 @@ function gradeFor(loss: number): CoachNote["grade"] {
   return "blunder";
 }
 
+/** Cheap profile for the eval bar and coaching; hints keep the deep ANALYSIS_CONFIG. */
+const LIGHT_ANALYSIS: SearchConfig = { maxDepth: 5, timeMs: 600 };
+const POSITION_DEBOUNCE_MS = 200;
+
 /** Wires the engine worker to the store: eval bar, coaching and hint generation. */
 export function useEngineBridge() {
   const game = useGameStore();
   const client = engineClient();
   let coachToken = 0;
+  let analysisToken = 0;
+  let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  let running = false;
+  let rerun = false;
 
-  function isAncestor(id: string, descendant: string): boolean {
-    let cursor: string | null = descendant;
-    while (cursor) {
-      if (cursor === id) return true;
-      cursor = game.nodes[cursor]?.parentId ?? null;
-    }
-    return false;
-  }
+  async function analyzeCurrent(): Promise<void> {
+    const id = game.currentId;
+    const node = game.nodes[id];
+    if (!node) return;
 
-  watch(
-    () => game.currentPosition,
-    async (position) => {
-      const id = game.currentId;
-      const node = game.nodes[id];
-      if (!node) return;
-
-      // nothing to analyze on the empty opening position
-      if (id === game.rootId) {
-        game.setEvalScore(null);
-        game.setRecommendation(null);
-        return;
-      }
-
-      // eval bar + coach recommendation for the current position (not after the game is over)
-      const over = game.status.status !== "playing";
+    // nothing to analyze on the empty opening position or once the game is over
+    if (id === game.rootId || game.status.status !== "playing") {
+      game.setEvalScore(null);
       game.setRecommendation(null);
-      if (over) {
-        game.setEvalScore(null, id);
-      } else {
-        try {
-          const result = await client.requestAnalysis(position, ANALYSIS_CONFIG);
-          if (game.currentId === id) {
-            game.setEvalScore(redScoreOf(result.score, position.side), id);
-            if (game.settings.coach) {
-              game.setRecommendation({
-                move: result.bestMove,
-                notation: toChineseNotation(position, result.bestMove),
-                score: redScoreOf(result.score, position.side),
-                reasons: explainHint(position, result),
-              });
-            }
-          }
-        } catch {
-          /* cancelled */
-        }
-      }
+      return;
+    }
 
-      // grade the move that reached this node (both sides, so the game can be reviewed)
-      if (!node.move || !node.parentId || !game.settings.coach || node.coach) return;
-      const parent = game.nodes[node.parentId];
-      if (!parent) return;
-      const token = ++coachToken;
-      try {
-        const [best, played] = await Promise.all([
-          client.requestCoach(parent.position, ANALYSIS_CONFIG),
-          client.requestCoach(node.position, ANALYSIS_CONFIG),
-        ]);
-        if (token !== coachToken || !isAncestor(id, game.currentId)) return;
-        const mover = parent.position.side;
-        const sign = mover === RED ? 1 : -1;
-        const improvement =
-          (redScoreOf(played.score, node.position.side) - redScoreOf(best.score, parent.position.side)) * sign;
-        const loss = Math.max(0, -improvement / 100);
-        game.setCoach({
+    const token = ++analysisToken;
+    const position = node.position;
+    game.setRecommendation(null);
+    try {
+      const result = await client.requestAnalysis(position, LIGHT_ANALYSIS);
+      if (token !== analysisToken || game.currentId !== id) return;
+      game.setEvalScore(redScoreOf(result.score, position.side), id);
+      if (game.settings.coach) {
+        game.setRecommendation({
+          move: result.bestMove,
+          notation: toChineseNotation(position, result.bestMove),
+          score: redScoreOf(result.score, position.side),
+          reasons: explainHint(position, result),
+        });
+      }
+    } catch {
+      return; // cancelled or superseded
+    }
+
+    // grade the move that reached this node (both sides, so the game can be reviewed)
+    if (!node.move || !node.parentId || !game.settings.coach || node.coach) return;
+    if (token !== analysisToken || game.currentId !== id) return;
+    const parent = game.nodes[node.parentId];
+    if (!parent) return;
+    const currentCoachToken = ++coachToken;
+    try {
+      const [best, played] = await Promise.all([
+        client.requestCoach(parent.position, LIGHT_ANALYSIS),
+        client.requestCoach(node.position, LIGHT_ANALYSIS),
+      ]);
+      if (currentCoachToken !== coachToken || game.currentId !== id) return;
+      const mover = parent.position.side;
+      const sign = mover === RED ? 1 : -1;
+      const improvement =
+        (redScoreOf(played.score, node.position.side) - redScoreOf(best.score, parent.position.side)) * sign;
+      const loss = Math.max(0, -improvement / 100);
+      game.setCoach(
+        {
           grade: gradeFor(loss),
           loss,
           bestNotation: toChineseNotation(parent.position, best.bestMove),
-        }, id);
-      } catch {
-        /* cancelled */
-      }
-    },
-    { immediate: true },
-  );
+        },
+        id,
+      );
+    } catch {
+      /* cancelled */
+    }
+  }
+
+  /** Only ever one analysis pipeline runs; a newer position marks it for a rerun instead of queuing. */
+  async function drainAnalysis(): Promise<void> {
+    if (running) {
+      rerun = true;
+      return;
+    }
+    running = true;
+    try {
+      do {
+        rerun = false;
+        await analyzeCurrent();
+      } while (rerun);
+    } finally {
+      running = false;
+    }
+  }
+
+  function scheduleAnalysis(): void {
+    if (debounceTimer !== null) clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      debounceTimer = null;
+      void drainAnalysis();
+    }, POSITION_DEBOUNCE_MS);
+  }
+
+  watch(() => game.currentPosition, scheduleAnalysis, { immediate: true });
 
   async function hint(): Promise<void> {
     const id = game.currentId;

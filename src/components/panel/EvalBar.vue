@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { formatScore } from "@/lib/score";
 import { useGameStore } from "@/stores/game";
 
 const game = useGameStore();
@@ -12,13 +13,11 @@ const redShare = computed(() => {
   const clamped = Math.max(-1500, Math.min(1500, score.value));
   return 50 + 50 * Math.tanh(clamped / 700);
 });
+const redPercent = computed(() => Math.round(redShare.value));
 const scoreText = computed(() => {
   if (over.value) return "终局";
   if (!analyzed.value) return atRoot.value ? "先行" : "分析中…";
-  const value = score.value / 100;
-  if (score.value > 90_000) return "红胜势";
-  if (score.value < -90_000) return "黑胜势";
-  return (value > 0 ? "+" : "") + value.toFixed(1);
+  return formatScore(score.value);
 });
 const verdict = computed(() => {
   if (!analyzed.value) return atRoot.value ? "红方先行" : "引擎分析中";
@@ -35,19 +34,31 @@ const statusText = computed(() => {
   if (game.inCheck) return "将军！";
   return verdict.value;
 });
+const meterText = computed(() => (analyzed.value ? `${statusText.value}，${scoreText.value}` : statusText.value));
 </script>
 
 <template>
-  <div class="flex flex-col gap-1.5" aria-label="局面评分">
-    <div class="relative h-2.5 w-full overflow-hidden rounded-full bg-ink/80">
+  <div class="flex flex-col gap-1.5">
+    <div
+      class="relative h-2.5 w-full overflow-hidden rounded-full bg-ink/80"
+      role="meter"
+      aria-label="局面评分（红方优势比例）"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      :aria-valuenow="redPercent"
+      :aria-valuetext="meterText"
+    >
       <div
         class="absolute inset-y-0 left-0 rounded-full bg-cinnabar transition-[width] duration-500 ease-[var(--ease-out)]"
         :style="{ width: redShare + '%' }"
       />
     </div>
-    <div class="flex items-center justify-between text-[11px] text-muted">
-      <span :class="game.inCheck ? 'font-medium text-bad' : ''">{{ statusText }}</span>
-      <span class="tabular-nums">{{ scoreText }}</span>
+    <div class="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
+      <span class="flex min-w-0 items-center gap-1">
+        <span v-if="game.inCheck" class="size-1.5 shrink-0 rounded-full bg-bad" aria-hidden="true" />
+        <span class="truncate">{{ statusText }}</span>
+      </span>
+      <span class="shrink-0 tabular-nums">{{ scoreText }}</span>
     </div>
   </div>
 </template>

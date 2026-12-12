@@ -4,6 +4,7 @@ import { useGameStore } from "@/stores/game";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
+import { formatForMover } from "@/lib/score";
 import CoachBubble from "./CoachBubble.vue";
 
 defineProps<{ hintLoading?: boolean; analysisLabel?: string }>();
@@ -24,25 +25,25 @@ const game = useGameStore();
       <div v-if="game.hint" class="rounded-xl border border-line bg-raised/60 p-3">
         <div class="mb-1.5 flex items-baseline gap-2">
           <span class="font-piece text-xl text-ink">{{ game.hint.notation }}</span>
-          <span class="text-[11px] tabular-nums" :class="game.hint.score >= 0 ? 'text-cinnabar' : 'text-muted'">
-            {{ game.hint.score > 90_000 ? "绝杀" : (game.hint.score / 100).toFixed(1) }}
-          </span>
+          <span class="text-[11px] tabular-nums text-ink-muted">{{
+            formatForMover(game.hint.score, game.currentSide)
+          }}</span>
         </div>
-        <ul class="flex flex-col gap-1 text-xs leading-5 text-muted">
+        <ul class="flex flex-col gap-1 text-xs leading-5 text-ink-muted">
           <li v-for="(reason, i) in game.hint.reasons" :key="i" class="flex gap-1.5">
-            <span class="mt-[7px] size-1 shrink-0 rounded-full bg-accent" />
+            <span class="mt-[7px] size-1 shrink-0 rounded-full bg-brand" />
             <span>{{ reason }}</span>
           </li>
         </ul>
       </div>
-      <p v-else class="text-xs leading-5 text-muted">点「提示」让引擎分析当前局面，给出最佳着法与中文理由。</p>
+      <p v-else class="text-xs leading-5 text-ink-muted">点「提示」让引擎分析当前局面，给出最佳着法与中文理由。</p>
     </section>
 
     <Separator />
 
     <section class="flex items-center justify-between">
       <div class="flex items-center gap-2 text-sm text-ink">
-        <GraduationCap class="size-4 text-muted" />
+        <GraduationCap class="size-4 text-ink-muted" />
         教练点评
       </div>
       <Switch
@@ -55,7 +56,7 @@ const game = useGameStore();
     <CoachBubble :note="game.coach" />
 
     <Separator />
-    <p class="text-[11px] leading-5 text-muted">
+    <p class="text-[11px] leading-5 text-ink-muted">
       分析与提示使用固定的{{ analysisLabel ?? "深度分析" }}档位，与对局难度无关，保证点评公平。
     </p>
   </div>

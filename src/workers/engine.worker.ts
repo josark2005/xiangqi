@@ -7,13 +7,9 @@ const ctx = self as unknown as {
 };
 
 ctx.onmessage = (event) => {
-  const message = event.data;
-  if (message.type !== "search") return; // a running search cannot be interrupted; stale results are dropped by the client
-  const { requestId, position, config } = message;
+  const { requestId, position, config } = event.data;
   try {
-    const result = search(position, config, (partial) => {
-      ctx.postMessage({ type: "info", requestId, result: partial });
-    });
+    const result = search(position, config);
     ctx.postMessage({ type: "result", requestId, result });
   } catch (error) {
     ctx.postMessage({ type: "error", requestId, message: error instanceof Error ? error.message : String(error) });

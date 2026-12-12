@@ -7,17 +7,8 @@ export interface SearchRequest {
   position: Position;
   config: SearchConfig;
 }
-export interface CancelRequest {
-  type: "cancel";
-  requestId: number;
-}
-export type WorkerRequest = SearchRequest | CancelRequest;
+export type WorkerRequest = SearchRequest;
 
-export interface InfoMessage {
-  type: "info";
-  requestId: number;
-  result: SearchResult;
-}
 export interface ResultMessage {
   type: "result";
   requestId: number;
@@ -28,4 +19,4 @@ export interface ErrorMessage {
   requestId: number;
   message: string;
 }
-export type WorkerResponse = InfoMessage | ResultMessage | ErrorMessage;
+export type WorkerResponse = ResultMessage | ErrorMessage;

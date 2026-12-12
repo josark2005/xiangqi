@@ -37,7 +37,7 @@ describe("search", () => {
     pos.board[squareIndex(9, 3)] = encode(PieceType.K, RED);
     pos.board[squareIndex(0, 4)] = encode(PieceType.K, BLACK);
     pos.board[squareIndex(5, 3)] = encode(PieceType.R, RED);
-    pos.hash = 0;
+    pos.hash = zobristHash(pos.board, pos.side);
 
     const checkMove = { from: squareIndex(5, 3), to: squareIndex(5, 4) };
     // board after the checking move, black to move and in check
@@ -45,10 +45,27 @@ describe("search", () => {
     after[checkMove.to] = after[checkMove.from];
     after[checkMove.from] = 0;
     const repeated = zobristHash(after, BLACK);
+    // The checking position already occurred twice, each time with black in check.
     pos.history = [repeated, repeated];
+    pos.checkHistory = [true, true];
 
-    const result = search(pos, { maxDepth: 3, timeMs: 1000 });
-    expect(result.bestMove.from === checkMove.from && result.bestMove.to === checkMove.to).toBe(false);
+    const withHistory = search(pos, { maxDepth: 3, timeMs: 1000 });
+    const withoutHistory = search({ ...pos, history: [], checkHistory: [] }, { maxDepth: 3, timeMs: 1000 });
+
+    const checkingScore = withHistory.rootScores.find(
+      (m) => m.move.from === checkMove.from && m.move.to === checkMove.to,
+    );
+    const checkingScoreNoHistory = withoutHistory.rootScores.find(
+      (m) => m.move.from === checkMove.from && m.move.to === checkMove.to,
+    );
+    expect(checkingScore).toBeDefined();
+    expect(checkingScoreNoHistory).toBeDefined();
+    // Third repetition with perpetual check: the checker loses, so red's score is negative...
+    expect(checkingScore!.score).toBeLessThan(0);
+    // ...while without the game history the same move is scored normally (not a loss).
+    expect(checkingScoreNoHistory!.score).toBeGreaterThanOrEqual(0);
+    expect(checkingScore!.score).not.toBe(checkingScoreNoHistory!.score);
+    expect(withHistory.bestMove.from === checkMove.from && withHistory.bestMove.to === checkMove.to).toBe(false);
   });
 
   it("captures a hanging rook", () => {
@@ -70,7 +87,9 @@ describe("search", () => {
     const started = Date.now();
     const result = search(pos, { maxDepth: 4, timeMs: 2000 });
     expect(Date.now() - started).toBeLessThan(3500);
-    expect(generateLegalMoves(pos).some((m) => m.from === result.bestMove.from && m.to === result.bestMove.to)).toBe(true);
+    expect(generateLegalMoves(pos).some((m) => m.from === result.bestMove.from && m.to === result.bestMove.to)).toBe(
+      true,
+    );
     expect(result.depth).toBeGreaterThanOrEqual(1);
   });
 

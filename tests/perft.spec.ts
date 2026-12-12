@@ -8,4 +8,5 @@ describe("perft (initial position)", () => {
   it("depth 1 = 44", () => expect(perft(board.slice(), RED, 1)).toBe(44));
   it("depth 2 = 1920", () => expect(perft(board.slice(), RED, 2)).toBe(1920));
   it("depth 3 = 79666", () => expect(perft(board.slice(), RED, 3)).toBe(79666));
+  it("depth 4 = 3290240", () => expect(perft(board.slice(), RED, 4)).toBe(3290240));
 });

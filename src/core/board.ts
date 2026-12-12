@@ -1,11 +1,29 @@
 import {
-  BLACK, COLS, Color, Move, PieceCode, PieceType, Position, RED, SQUARES,
-  encode, pieceColor, pieceType, squareIndex,
+  BLACK,
+  COLS,
+  Color,
+  Move,
+  PieceCode,
+  PieceType,
+  Position,
+  RED,
+  SQUARES,
+  encode,
+  pieceColor,
+  pieceType,
+  squareIndex,
 } from "./types";
 
 const BACK_RANK: PieceType[] = [
-  PieceType.R, PieceType.H, PieceType.E, PieceType.A, PieceType.K,
-  PieceType.A, PieceType.E, PieceType.H, PieceType.R,
+  PieceType.R,
+  PieceType.H,
+  PieceType.E,
+  PieceType.A,
+  PieceType.K,
+  PieceType.A,
+  PieceType.E,
+  PieceType.H,
+  PieceType.R,
 ];
 
 function createBoard(): Int8Array {
@@ -90,11 +108,11 @@ export function makeMove(pos: Position, move: Move): Position {
   hash ^= ZOBRIST[move.from * 16 + piece];
   hash ^= ZOBRIST[move.to * 16 + piece];
   if (captured) hash ^= ZOBRIST[move.to * 16 + captured];
-  const isPawnMove = pieceType(piece) === PieceType.P;
   return {
     board,
     side,
-    halfMoves: captured || isPawnMove ? 0 : pos.halfMoves + 1,
+    // Only captures reset the half-move clock (pawn moves do not, per the 60-move rule).
+    halfMoves: captured ? 0 : pos.halfMoves + 1,
     hash: hash >>> 0,
     history: [...pos.history, pos.hash],
     checkHistory: [...pos.checkHistory, false],
@@ -108,7 +126,10 @@ export function boardToString(board: Int8Array): string {
   for (let row = 0; row < 10; row++) {
     for (let col = 0; col < COLS; col++) {
       const piece = board[squareIndex(row, col)];
-      if (!piece) { out += "."; continue; }
+      if (!piece) {
+        out += ".";
+        continue;
+      }
       const letter = letters[pieceType(piece)];
       out += pieceColor(piece) === RED ? letter.toUpperCase() : letter;
     }

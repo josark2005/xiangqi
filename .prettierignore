@@ -1,0 +1,11 @@
+# build output and caches
+dist
+coverage
+node_modules
+pnpm-lock.yaml
+.cache
+.data
+.pnpm-store
+.ego-data
+.ego-profile
+.ego-state

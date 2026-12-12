@@ -1,6 +1,16 @@
 import {
-  BLACK, COLS, Color, Move, PieceCode, PieceType, ROWS, RED,
-  colOf, inBoard, inPalace, pieceColor, pieceType, rowOf,
+  COLS,
+  Color,
+  Move,
+  PieceCode,
+  PieceType,
+  RED,
+  colOf,
+  inBoard,
+  inPalace,
+  pieceColor,
+  pieceType,
+  rowOf,
 } from "./types";
 
 export interface PositionLike {
@@ -34,8 +44,18 @@ function pushMove(board: Int8Array, from: number, to: number, moves: Move[]): vo
   moves.push({ from, to });
 }
 
-const ORTHO = [[-1, 0], [1, 0], [0, -1], [0, 1]] as const;
-const DIAG = [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const;
+const ORTHO = [
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1],
+] as const;
+const DIAG = [
+  [-1, -1],
+  [-1, 1],
+  [1, -1],
+  [1, 1],
+] as const;
 
 function genPieceMoves(board: Int8Array, from: number, piece: PieceCode, moves: Move[]): void {
   const row = rowOf(from);
@@ -44,21 +64,24 @@ function genPieceMoves(board: Int8Array, from: number, piece: PieceCode, moves: 
   switch (pieceType(piece)) {
     case PieceType.K: {
       for (const [dr, dc] of ORTHO) {
-        const r = row + dr, c = col + dc;
+        const r = row + dr,
+          c = col + dc;
         if (inPalace(r, c, color)) pushMove(board, from, r * COLS + c, moves);
       }
       break;
     }
     case PieceType.A: {
       for (const [dr, dc] of DIAG) {
-        const r = row + dr, c = col + dc;
+        const r = row + dr,
+          c = col + dc;
         if (inPalace(r, c, color)) pushMove(board, from, r * COLS + c, moves);
       }
       break;
     }
     case PieceType.E: {
       for (const [dr, dc] of DIAG) {
-        const r = row + 2 * dr, c = col + 2 * dc;
+        const r = row + 2 * dr,
+          c = col + 2 * dc;
         if (!inBoard(r, c)) continue;
         // elephants never cross the river
         if (color === RED ? r < 5 : r > 4) continue;
@@ -70,11 +93,18 @@ function genPieceMoves(board: Int8Array, from: number, piece: PieceCode, moves: 
     }
     case PieceType.H: {
       const candidates: Array<[number, number, number, number]> = [
-        [-2, -1, -1, 0], [-2, 1, -1, 0], [2, -1, 1, 0], [2, 1, 1, 0],
-        [-1, -2, 0, -1], [1, -2, 0, -1], [-1, 2, 0, 1], [1, 2, 0, 1],
+        [-2, -1, -1, 0],
+        [-2, 1, -1, 0],
+        [2, -1, 1, 0],
+        [2, 1, 1, 0],
+        [-1, -2, 0, -1],
+        [1, -2, 0, -1],
+        [-1, 2, 0, 1],
+        [1, 2, 0, 1],
       ];
       for (const [dr, dc, lr, lc] of candidates) {
-        const r = row + dr, c = col + dc;
+        const r = row + dr,
+          c = col + dc;
         if (!inBoard(r, c)) continue;
         // the horse's leg must be free
         if (board[(row + lr) * COLS + (col + lc)] !== 0) continue;
@@ -84,7 +114,8 @@ function genPieceMoves(board: Int8Array, from: number, piece: PieceCode, moves: 
     }
     case PieceType.R: {
       for (const [dr, dc] of ORTHO) {
-        let r = row + dr, c = col + dc;
+        let r = row + dr,
+          c = col + dc;
         while (inBoard(r, c)) {
           const sq = r * COLS + c;
           const target = board[sq];
@@ -94,14 +125,16 @@ function genPieceMoves(board: Int8Array, from: number, piece: PieceCode, moves: 
             if (pieceColor(target) !== color) moves.push({ from, to: sq });
             break;
           }
-          r += dr; c += dc;
+          r += dr;
+          c += dc;
         }
       }
       break;
     }
     case PieceType.C: {
       for (const [dr, dc] of ORTHO) {
-        let r = row + dr, c = col + dc;
+        let r = row + dr,
+          c = col + dc;
         let screen = false;
         while (inBoard(r, c)) {
           const sq = r * COLS + c;
@@ -113,7 +146,8 @@ function genPieceMoves(board: Int8Array, from: number, piece: PieceCode, moves: 
             if (pieceColor(target) !== color) moves.push({ from, to: sq });
             break;
           }
-          r += dr; c += dc;
+          r += dr;
+          c += dc;
         }
       }
       break;

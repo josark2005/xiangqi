@@ -40,6 +40,40 @@ describe("chinese notation", () => {
     expect(toChineseNotation(pos, moveFrom(pos, squareIndex(7, 4), squareIndex(6, 4)))).toBe("后兵进一");
   });
 
+  it("names the file too when duplicate pieces sit on more than one file", () => {
+    const pos = createInitialPosition();
+    pos.board = new Int8Array(90);
+    pos.board[squareIndex(9, 4)] = encode(PieceType.K, RED);
+    pos.board[squareIndex(0, 3)] = encode(PieceType.K, BLACK);
+    // two pawns on file 7 (col 2) and two on file 3 (col 6): the ordinal alone would be ambiguous
+    for (const col of [2, 6]) for (const row of [4, 6]) pos.board[squareIndex(row, col)] = encode(PieceType.P, RED);
+
+    const frontSeven = moveFrom(pos, squareIndex(4, 2), squareIndex(3, 2));
+    expect(toChineseNotation(pos, frontSeven)).toBe("前兵七进一");
+    expect(parseChineseNotation(pos, "前兵七进一")).toEqual(frontSeven);
+
+    const backThree = moveFrom(pos, squareIndex(6, 6), squareIndex(5, 6));
+    expect(toChineseNotation(pos, backThree)).toBe("后兵三进一");
+    expect(parseChineseNotation(pos, "后兵三进一")).toEqual(backThree);
+
+    for (const move of generateLegalMoves(pos)) {
+      const text = toChineseNotation(pos, move);
+      expect(parseChineseNotation(pos, text), text).toEqual(move);
+    }
+  });
+
+  it("returns null when several moves share the same notation", () => {
+    const pos = createInitialPosition();
+    pos.board = new Int8Array(90);
+    // two kings of the same colour on one file: both 平 moves read 帅五平六
+    pos.board[squareIndex(7, 4)] = encode(PieceType.K, RED);
+    pos.board[squareIndex(9, 4)] = encode(PieceType.K, RED);
+    pos.board[squareIndex(0, 0)] = encode(PieceType.K, BLACK);
+
+    expect(parseChineseNotation(pos, "帅五平六")).toBeNull();
+    expect(parseChineseNotation(pos, "帅五进一")).not.toBeNull();
+  });
+
   it("round-trips every legal opening move", () => {
     const pos = createInitialPosition();
     for (const move of generateLegalMoves(pos)) {

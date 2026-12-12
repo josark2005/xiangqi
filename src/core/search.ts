@@ -2,10 +2,7 @@ import { SIDE_KEY, ZOBRIST } from "./board";
 import { evaluate, PIECE_VALUE } from "./eval";
 import { generatePseudoMoves } from "./moves";
 import { generateLegalMoves, isInCheck } from "./rules";
-import {
-  BLACK, Color, Move, PieceType, Position, RED, SQUARES,
-  colOf, other, pieceType, rowOf,
-} from "./types";
+import { Color, Move, Position, RED, SQUARES, other, pieceType } from "./types";
 
 export interface SearchConfig {
   maxDepth: number;
@@ -36,6 +33,10 @@ export interface SearchResult {
 const MATE = 100_000;
 const INF = 1_000_000;
 const MAX_PLY = 64;
+/** Scores above this are mate scores (they encode distance-to-mate and must be re-based by ply). */
+const MATE_BOUND = MATE - MAX_PLY - 1;
+/** Threefold repetition with perpetual check: the checker loses. Deliberately outside the mate band. */
+const RULE_WIN = 10_000;
 
 interface TTEntry {
   depth: number;
@@ -62,14 +63,35 @@ export function search(pos: Position, config: SearchConfig, onInfo?: (r: SearchR
   let timeUp = false;
 
   const tt = new Map<number, TTEntry>();
-  const killers: Array<[Move | undefined, Move | undefined]> = Array.from({ length: MAX_PLY }, () => [undefined, undefined]);
+  const killers: Array<[Move | undefined, Move | undefined]> = Array.from({ length: MAX_PLY }, () => [
+    undefined,
+    undefined,
+  ]);
   const history = new Int32Array(SQUARES * SQUARES);
-  // Seed repetition detection with the real game history, so the engine does not
-  // walk into a threefold (or a perpetual-check loss) it cannot see inside the tree.
-  const path = new Set<number>();
-  for (const h of pos.history) path.add(h);
-  path.add(pos.hash);
+  // Repetition detection along the current search path: for every position on the
+  // path, the check flag of each occurrence. A position's occurrence count is the
+  // array length. Seeded with the real game history so the engine does not walk
+  // into a threefold (or a perpetual-check loss) it cannot see inside the tree.
+  const path = new Map<number, boolean[]>();
+  function pushPath(h: number, checked: boolean): void {
+    const occurrences = path.get(h);
+    if (occurrences) occurrences.push(checked);
+    else path.set(h, [checked]);
+  }
+  function popPath(h: number): void {
+    const occurrences = path.get(h);
+    if (!occurrences) return;
+    occurrences.pop();
+    if (occurrences.length === 0) path.delete(h);
+  }
+  for (let i = 0; i < pos.history.length; i++) pushPath(pos.history[i], pos.checkHistory[i] ?? false);
+  pushPath(pos.hash, isInCheck(board, side));
   const pv: Move[][] = [];
+  /**
+   * Whether the score most recently returned by negamax() depends on the search
+   * path (a repetition). Such scores must never be stored in the transposition table.
+   */
+  let lastRepetition = false;
 
   function doMove(move: Move): number {
     const piece = board[move.from];
@@ -105,7 +127,7 @@ export function search(pos: Position, config: SearchConfig, onInfo?: (r: SearchR
   }
 
   function orderMoves(moves: Move[], ttMove: Move | undefined, ply: number): Move[] {
-    const killer = killers[ply];
+    const killer = killers[Math.min(ply, MAX_PLY - 1)];
     const scored = moves.map((move) => {
       let s = history[move.from * SQUARES + move.to];
       const victim = board[move.to];
@@ -156,23 +178,30 @@ export function search(pos: Position, config: SearchConfig, onInfo?: (r: SearchR
   }
 
   /**
-   * Score of a repeated position. If the side to move is in check every time the
-   * position recurs, the opponent is delivering perpetual check and loses by rule,
-   * so the checked side scores a win; otherwise it is a draw.
+   * Score of a repeated position. An ordinary repetition is a draw (0). Only when
+   * the position has actually occurred three times and the side to move was in
+   * check on every occurrence is the opponent perpetually checking, which loses
+   * by rule: the checked side scores RULE_WIN.
    */
-  function repetitionScore(): number {
-    return isInCheck(board, side) ? MATE - 1000 : 0;
+  function repetitionScore(occurrences: boolean[]): number {
+    return occurrences.length >= 3 && occurrences.every(Boolean) ? RULE_WIN : 0;
   }
 
   function negamax(depth: number, alpha: number, beta: number, ply: number): number {
-    if (path.has(hash)) return repetitionScore();
-    path.add(hash);
+    const inCheck = isInCheck(board, side);
+    const seen = path.get(hash);
+    if (seen) {
+      lastRepetition = true;
+      return repetitionScore([...seen, inCheck]);
+    }
+    pushPath(hash, inCheck);
     const score = negamaxInner(depth, alpha, beta, ply);
-    path.delete(hash);
+    popPath(hash);
     return score;
   }
 
   function negamaxInner(depth: number, alpha: number, beta: number, ply: number): number {
+    lastRepetition = false;
     if (checkTime()) return 0;
     nodes++;
     pv[ply] = [];
@@ -184,10 +213,14 @@ export function search(pos: Position, config: SearchConfig, onInfo?: (r: SearchR
     if (entry) {
       ttMove = entry.bestMove;
       if (entry.depth >= depth) {
-        if (entry.flag === 0) return entry.score;
-        if (entry.flag === 1 && entry.score > alpha) alpha = entry.score;
-        else if (entry.flag === 2 && entry.score < beta) beta = entry.score;
-        if (alpha >= beta) return entry.score;
+        // Mate scores are stored relative to the root; convert them back to this ply.
+        let score = entry.score;
+        if (score > MATE_BOUND) score -= ply;
+        else if (score < -MATE_BOUND) score += ply;
+        if (entry.flag === 0) return score;
+        if (entry.flag === 1 && score > alpha) alpha = score;
+        else if (entry.flag === 2 && score < beta) beta = score;
+        if (alpha >= beta) return score;
       }
     }
 
@@ -195,8 +228,9 @@ export function search(pos: Position, config: SearchConfig, onInfo?: (r: SearchR
     const moves = orderMoves(generatePseudoMoves({ board, side }), ttMove, ply);
     let best = -INF;
     let bestMove: Move | undefined;
+    let bestRepetition = false;
     let legal = 0;
-    let alphaOrig = alpha;
+    const alphaOrig = alpha;
 
     for (const move of moves) {
       const captured = doMove(move);
@@ -206,11 +240,13 @@ export function search(pos: Position, config: SearchConfig, onInfo?: (r: SearchR
       }
       legal++;
       const score = -negamax(depth - 1, -beta, -alpha, ply + 1);
+      const scoreRepetition = lastRepetition;
       undoMove(move, captured);
       if (timeUp) return 0;
       if (score > best) {
         best = score;
         bestMove = move;
+        bestRepetition = scoreRepetition;
       }
       if (score > alpha) {
         alpha = score;
@@ -232,7 +268,15 @@ export function search(pos: Position, config: SearchConfig, onInfo?: (r: SearchR
     if (legal === 0) return -(MATE - ply); // checkmate or stalemate: both a loss
 
     const flag = best <= alphaOrig ? 2 : best >= beta ? 1 : 0;
-    if (tt.size < 300_000) tt.set(hash, { depth, score: best, flag, bestMove });
+    // Path-dependent scores (repetitions) are meaningless in another subtree.
+    lastRepetition = bestRepetition;
+    if (!bestRepetition && tt.size < 300_000) {
+      // Store mate scores relative to the root, not to this ply.
+      let stored = best;
+      if (stored > MATE_BOUND) stored += ply;
+      else if (stored < -MATE_BOUND) stored -= ply;
+      tt.set(hash, { depth, score: stored, flag, bestMove });
+    }
     return best;
   }
 
@@ -309,5 +353,5 @@ export function selectMove(pos: Position, config: SearchConfig, random: () => nu
       break;
     }
   }
-  return { ...result, bestMove: picked.move, score: picked.score };
+  return { ...result, bestMove: picked.move, score: picked.score, pv: [picked.move] };
 }

@@ -10,10 +10,12 @@
   --color-surface: var(--surface);
   --color-raised: var(--raised);
   --color-ink: var(--ink);
-  --color-muted: var(--ink-muted);
+  --color-ink-muted: var(--ink-muted);
+  --color-muted: var(--muted);
   --color-cinnabar: var(--cinnabar);
   --color-line: var(--line);
-  --color-accent: var(--brand);
+  --color-brand: var(--brand);
+  --color-accent: var(--accent);
   --color-coach: var(--coach);
   --color-good: var(--good);
   --color-bad: var(--bad);
@@ -55,7 +57,7 @@
   --surface: #fffdf8;
   --raised: #f1eadd;
   --ink: #26221c;
-  --ink-muted: #857c6e;
+  --ink-muted: #6b6357;
   --cinnabar: #b93a2b;
   --line: #e3dccd;
   --brand: #2f5d50;
@@ -107,13 +109,32 @@
   color-scheme: dark;
 }
 
-html, body, #app { height: 100%; }
+html,
+body,
+#app {
+  height: 100%;
+}
+@supports (height: 100dvh) {
+  html,
+  body,
+  #app {
+    height: 100dvh;
+  }
+}
+#app {
+  /* keep content clear of notches / home indicators on phones */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
 body {
   margin: 0;
   -webkit-font-smoothing: antialiased;
 }
-* { box-sizing: border-box; }
-button { font-family: inherit; }
+* {
+  box-sizing: border-box;
+}
+button {
+  font-family: inherit;
+}
 
 @layer base {
   * {
@@ -121,5 +142,24 @@ button { font-family: inherit; }
   }
   body {
     @apply bg-background text-foreground font-sans;
+  }
+}
+/* short landscape phones: board on the left, controls on the right.
+   The cap keeps the board usable instead of collapsing with the short viewport. */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .app-shell .app-board .board-shell {
+    width: min(100%, calc((100dvh - 6.5rem) * 9 / 10), 34rem);
+  }
+}
+
+/* respect the user's motion preference everywhere */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

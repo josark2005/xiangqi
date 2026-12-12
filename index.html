@@ -3,8 +3,30 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#f7f4ee" />
+    <meta name="theme-color" content="#f6f2ea" />
     <title>弈学 · 中国象棋</title>
+    <script>
+      // Apply the saved theme before first paint to avoid a light->dark flash.
+      (function () {
+        var readTheme = function (key) {
+          try {
+            var raw = localStorage.getItem(key);
+            if (!raw) return null;
+            var parsed = JSON.parse(raw);
+            if (!parsed) return null;
+            // older payloads keep the settings nested inside the saved game
+            var value = parsed.theme || (parsed.settings && parsed.settings.theme);
+            return value === "dark" || value === "light" ? value : null;
+          } catch (error) {
+            return null;
+          }
+        };
+        var theme = readTheme("yixue.settings.v1") || readTheme("yixue.game.v1") || "light";
+        document.documentElement.dataset.theme = theme;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", theme === "dark" ? "#171512" : "#f6f2ea");
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>

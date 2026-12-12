@@ -10,10 +10,22 @@ const game = useGameStore();
 
 <template>
   <div class="grid grid-cols-4 gap-1.5">
-    <Button variant="outline" size="sm" class="h-10 flex-col gap-0.5 text-[11px]" :disabled="game.currentId === game.rootId" @click="game.undo()">
+    <Button
+      variant="outline"
+      size="sm"
+      class="h-10 flex-col gap-0.5 text-[11px]"
+      :disabled="game.currentId === game.rootId"
+      @click="game.undo()"
+    >
       <Undo2 class="size-4" />悔棋
     </Button>
-    <Button variant="outline" size="sm" class="h-10 flex-col gap-0.5 text-[11px]" :disabled="hintLoading || game.aiThinking" @click="emit('hint')">
+    <Button
+      variant="outline"
+      size="sm"
+      class="h-10 flex-col gap-0.5 text-[11px]"
+      :disabled="hintLoading || game.aiThinking"
+      @click="emit('hint')"
+    >
       <Lightbulb class="size-4" />{{ hintLoading ? "思考" : "提示" }}
     </Button>
     <Button variant="outline" size="sm" class="h-10 flex-col gap-0.5 text-[11px]" @click="game.enterExplore()">
@@ -22,7 +34,13 @@ const game = useGameStore();
     <Button variant="outline" size="sm" class="h-10 flex-col gap-0.5 text-[11px]" @click="emit('new-game')">
       <RotateCcw class="size-4" />重开
     </Button>
-    <Button variant="ghost" size="sm" class="col-span-4 h-8 gap-1.5 text-[11px] text-muted" @click="game.resign()">
+    <Button
+      variant="ghost"
+      size="sm"
+      class="col-span-4 h-10 gap-1.5 text-[11px] text-ink-muted"
+      :disabled="game.status.status !== 'playing'"
+      @click="game.resign()"
+    >
       <Flag class="size-3.5" />认输
     </Button>
   </div>

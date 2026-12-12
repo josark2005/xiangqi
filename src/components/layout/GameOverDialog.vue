@@ -2,10 +2,17 @@
 import { computed } from "vue";
 import { useGameStore } from "@/stores/game";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 defineProps<{ open: boolean }>();
-const emit = defineEmits<{ (e: "update:open", v: boolean): void; (e: "new-game"): void }>();
+const emit = defineEmits<{ (e: "update:open", v: boolean): void; (e: "new-game"): void; (e: "review"): void }>();
 const game = useGameStore();
 
 const title = computed(() => {
@@ -24,7 +31,11 @@ const detail = computed(() => {
 });
 const won = computed(() => game.status.winner !== undefined && game.status.winner === game.playerSide);
 
-interface Tally { good: number; inaccuracy: number; bad: number }
+interface Tally {
+  good: number;
+  inaccuracy: number;
+  bad: number;
+}
 const summary = computed<{ red: Tally; black: Tally } | null>(() => {
   const tally = () => ({ good: 0, inaccuracy: 0, bad: 0 });
   const result = { red: tally(), black: tally() };
@@ -50,15 +61,22 @@ const summary = computed<{ red: Tally; black: Tally } | null>(() => {
         <DialogTitle class="text-xl">{{ title }}</DialogTitle>
         <DialogDescription>{{ detail }}</DialogDescription>
       </DialogHeader>
-      <p class="py-2 text-sm text-muted">{{ won ? "恭喜，你赢下了这盘棋。" : game.status.status === "draw" ? "势均力敌。" : "胜败乃兵家常事，再来一局。" }}</p>
-      <div v-if="summary" class="flex flex-col gap-1 rounded-xl bg-raised/60 p-3 text-left text-[11px] text-muted">
+      <p class="py-2 text-sm text-ink-muted">
+        {{
+          won ? "恭喜，你赢下了这盘棋。" : game.status.status === "draw" ? "势均力敌。" : "胜败乃兵家常事，再来一局。"
+        }}
+      </p>
+      <div v-if="summary" class="flex flex-col gap-1 rounded-xl bg-raised/60 p-3 text-left text-[11px] text-ink-muted">
         <span class="text-xs font-medium text-ink">本局复盘</span>
         <span>红方 · 好棋 {{ summary.red.good }} · 一般 {{ summary.red.inaccuracy }} · 失误 {{ summary.red.bad }}</span>
-        <span>黑方 · 好棋 {{ summary.black.good }} · 一般 {{ summary.black.inaccuracy }} · 失误 {{ summary.black.bad }}</span>
+        <span
+          >黑方 · 好棋 {{ summary.black.good }} · 一般 {{ summary.black.inaccuracy }} · 失误
+          {{ summary.black.bad }}</span
+        >
         <span>点击「复盘」后在记录中逐手查看。</span>
       </div>
       <DialogFooter class="justify-center gap-2">
-        <Button variant="outline" @click="emit('update:open', false)">复盘</Button>
+        <Button variant="outline" @click="emit('review')">复盘</Button>
         <Button @click="emit('new-game')">再来一局</Button>
       </DialogFooter>
     </DialogContent>

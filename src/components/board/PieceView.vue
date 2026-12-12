@@ -28,7 +28,7 @@ const glyph = computed(() => PIECE_NAMES[pieceColor(props.piece)][pieceType(prop
     }"
     :data-checked="checked || undefined"
   >
-    <span class="glyph">{{ glyph }}</span>
+    <span class="glyph" aria-hidden="true">{{ glyph }}</span>
   </div>
 </template>
 
@@ -83,8 +83,25 @@ const glyph = computed(() => PIECE_NAMES[pieceColor(props.piece)][pieceType(prop
   opacity: 0.6;
 }
 @keyframes check-pulse {
-  0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--bad) 30%, transparent), 0 1px 2px rgb(0 0 0 / 0.22); }
-  50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--bad) 45%, transparent), 0 2px 8px rgb(0 0 0 / 0.3); }
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px color-mix(in srgb, var(--bad) 30%, transparent),
+      0 1px 2px rgb(0 0 0 / 0.22);
+  }
+  50% {
+    box-shadow:
+      0 0 0 6px color-mix(in srgb, var(--bad) 45%, transparent),
+      0 2px 8px rgb(0 0 0 / 0.3);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .piece {
+    transition: none;
+  }
+  .piece-checked {
+    animation: none;
+  }
 }
 [data-theme="dark"] .piece {
   background: radial-gradient(circle at 32% 26%, #4a453c 0%, #3a352d 58%, #2b2721 100%);

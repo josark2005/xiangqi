@@ -1,7 +1,4 @@
-import {
-  Color, PieceType, Position, RED, SQUARES,
-  pieceColor, pieceType, rowOf, squareIndex,
-} from "./types";
+import { Color, PieceType, Position, RED, SQUARES, pieceColor, pieceType, rowOf, squareIndex } from "./types";
 
 /** Centipawn-ish values in "pawn" units (a pawn = 100). Kings are priceless and excluded. */
 export const PIECE_VALUE: Record<PieceType, number> = {
@@ -32,7 +29,9 @@ const PAWN_TABLE = table((row, col) => {
   return v;
 });
 
-const HORSE_TABLE = table((row, col) => center(col) * 4 + (row >= 2 && row <= 7 ? 6 : 0) + (row <= 6 ? (6 - row) * 2 : 0));
+const HORSE_TABLE = table(
+  (row, col) => center(col) * 4 + (row >= 2 && row <= 7 ? 6 : 0) + (row <= 6 ? (6 - row) * 2 : 0),
+);
 
 const CANNON_TABLE = table((row, col) => center(col) * 3 + (row === 4 || row === 5 ? 8 : 0));
 

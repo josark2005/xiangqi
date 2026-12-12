@@ -9,8 +9,13 @@ const game = useGameStore();
 <template>
   <div class="flex flex-col gap-2">
     <div class="flex items-center justify-between">
-      <span class="text-xs font-medium text-accent">推演中 · 双方可自由走子</span>
-      <button type="button" class="rounded-md p-1 text-muted hover:text-ink" aria-label="退出推演" @click="game.exitExplore()">
+      <span class="text-xs font-medium text-brand">推演中 · 双方可自由走子</span>
+      <button
+        type="button"
+        class="rounded-md p-1 text-ink-muted hover:text-ink"
+        aria-label="退出推演"
+        @click="game.exitExplore()"
+      >
         <X class="size-4" />
       </button>
     </div>

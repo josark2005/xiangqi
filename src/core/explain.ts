@@ -1,6 +1,6 @@
 import { PIECE_VALUE } from "./eval";
 import { PIECE_NAMES } from "./notation";
-import { generateLegalMoves, isInCheck } from "./rules";
+import { generateLegalMoves, isAttacked, isInCheck } from "./rules";
 import type { SearchResult } from "./search";
 import { PieceType, RED, pieceColor, pieceType, type Position } from "./types";
 import { applyMoveLike } from "./types";
@@ -43,14 +43,20 @@ export function explainHint(pos: Position, result: SearchResult): string[] {
   }
 
   if (captured) {
-    const gain = PIECE_VALUE[pieceType(captured)] / 100;
-    reasons.push(`吃掉对方${name(captured)}，净得 ${gain.toFixed(1)} 个兵的子力。`);
+    // A capture the opponent can take back is not a net material gain.
+    if (isAttacked(after.board, move.to, opponent)) {
+      reasons.push(`吃掉对方的${name(captured)}。`);
+    } else {
+      const gain = PIECE_VALUE[pieceType(captured)] / 100;
+      reasons.push(`吃掉对方${name(captured)}，净得 ${gain.toFixed(1)} 个兵的子力。`);
+    }
   }
   if (inCheck) reasons.push("将军，迫使对方先应付威胁。");
 
-  // What does the moved piece threaten from its new home?
+  // What does the moved piece threaten from its new home? Ask for the MOVER's moves in the
+  // post-move position: after.board with the opponent to move would only list the opponent's.
   const threats: number[] = [];
-  for (const target of generateLegalMoves(after)) {
+  for (const target of generateLegalMoves({ board: after.board, side: pos.side })) {
     if (target.from !== move.to) continue;
     const victim = after.board[target.to];
     if (victim && pieceColor(victim) === opponent) threats.push(victim);
@@ -60,17 +66,17 @@ export function explainHint(pos: Position, result: SearchResult): string[] {
     reasons.push(`落子后同时威胁对方的${name(threats[0])}。`);
   }
 
-  // Did it dodge an attack?
+  // Did it dodge an attack? Only the OPPONENT's moves in the pre-move position can capture it.
   if (!captured && PIECE_VALUE[pieceType(piece)] >= 400) {
-    const before = generateLegalMoves(pos);
-    const wasAttacked = before.some((m) => m.to === move.from && pos.board[m.from] && pieceColor(pos.board[m.from]) !== pieceColor(piece));
+    const wasAttacked = generateLegalMoves({ board: pos.board, side: opponent }).some((m) => m.to === move.from);
     if (wasAttacked) reasons.push(`同时避开了对方对${name(piece)}的攻击。`);
   }
 
   if (reasons.length === 0) {
     const type = pieceType(piece);
     if (type === PieceType.P) reasons.push("推进兵卒，压缩对方空间，也为后续子力让路。");
-    else if (type === PieceType.H || type === PieceType.C) reasons.push(`${name(piece)}走到更积极的位置，增加出子与配合。`);
+    else if (type === PieceType.H || type === PieceType.C)
+      reasons.push(`${name(piece)}走到更积极的位置，增加出子与配合。`);
     else reasons.push(`${name(piece)}调整到更有利的位置。`);
   }
 
